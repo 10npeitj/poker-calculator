@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1715">
+  <title>収支履歴 / TABLE</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0a1211;--panel:#111d1b;--line:#293b36;--muted:#8ba09a;--text:#eff6f2;--green:#9de3bd;--lime:#c6ed8b;--red:#ff9d8c;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -10%,#244037 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 var(--sans);min-height:100vh}.shell{max-width:1000px;margin:auto;padding:32px 24px 56px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}.brand{display:flex;align-items:center;gap:12px}.mark{width:40px;height:40px;display:grid;place-items:center;border:1px solid #527567;border-radius:12px;color:var(--lime);font-size:19px;background:#152720}.eyebrow{font-size:10px;letter-spacing:.19em;color:var(--green);font-weight:750}.brand-name{font-size:15px;font-weight:700}.back{color:var(--green);font-size:13px;text-decoration:none}.back:hover{text-decoration:underline}h1{font-size:clamp(25px,4vw,34px);letter-spacing:-.04em;margin:0 0 5px}.intro{color:var(--muted);margin:0 0 22px;font-size:13px}.empty{padding:25px 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--muted);text-align:center}.session-group{border:1px solid #395046;border-radius:15px;background:#0e1917;overflow:hidden;margin-bottom:16px}.session-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 15px;background:#172522;border-bottom:1px solid var(--line)}.session-head strong{color:var(--lime);font-size:13px}.session-members{color:var(--muted);font-size:11px;flex:1}.session-count{color:#71847e;font-size:10px;white-space:nowrap}.match{border-bottom:1px solid var(--line);background:var(--panel);overflow:hidden}.match:last-child{border-bottom:0}.match-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:#14201d;border-bottom:1px solid var(--line)}.match-title{font-weight:700}.match-meta{color:var(--muted);font-size:11px;margin-top:2px}.match-right{display:flex;align-items:center;gap:12px}.match-total{font-weight:750;text-align:right;white-space:nowrap}.edit-actions{display:flex;gap:6px}.action{border:1px solid #3f6551;border-radius:8px;background:#1b3327;color:var(--green);padding:6px 9px;font:inherit;font-size:11px;white-space:nowrap}.action.cancel{border-color:var(--line);background:transparent;color:var(--muted)}.action.delete{border-color:#70473f;background:#2b1e1b;color:var(--red)}.table-wrap{overflow-x:auto}.table{width:100%;border-collapse:collapse}.table th{font-size:10px;letter-spacing:.05em;color:var(--muted);font-weight:600;text-align:left;padding:9px 14px;border-bottom:1px solid var(--line)}.table th:last-child,.table td:last-child{text-align:right}.table td{padding:10px 14px;border-bottom:1px solid #21312c}.table tr:last-child td{border-bottom:0}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}.positive{color:var(--green)}.negative{color:var(--red)}.zero{color:#a5b7b0}.edit-input{width:100%;min-width:0;padding:7px 8px;border:1px solid #40534c;border-radius:7px;background:#14201d;color:var(--text);font:inherit}.edit-input.amount{text-align:right;font-variant-numeric:tabular-nums}.footer{margin-top:25px;color:#61736d;font-size:11px;text-align:center}
+    @media(max-width:600px){.shell{padding:22px 14px 40px}.top{margin-bottom:21px}.match-head{padding:12px 11px;align-items:flex-start}.match-right{align-items:flex-end;flex-direction:column;gap:7px}.edit-actions{flex-wrap:wrap;justify-content:flex-end}.table th,.table td{padding:9px 9px;font-size:12px}.table th{font-size:9px}.match-total{font-size:13px}.match-meta{font-size:10px}.action{min-height:36px}}
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header class="top"><div class="brand"><div class="mark">♠</div><div><div class="eyebrow">HOME GAME</div><div class="brand-name">TABLE / SESSION LEDGER</div></div></div><a class="back" href="index.html">← 試合入力へ戻る</a></header>
+  <h1>収支履歴</h1>
+  <p class="intro">「次の試合へ」で確定した試合の収支を、新しい順に表示します。</p>
+  <section id="history" aria-live="polite"></section>
+  <footer class="footer">履歴は試合を記録したブラウザに保存されています。</footer>
+</main>
+<script>
+(()=>{
+  const target=document.querySelector('#history'),storageKey='table-ledger-v2';
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const n=v=>Number.isFinite(Number(v))?Number(v):0;
+  const fmt=v=>new Intl.NumberFormat('ja-JP',{maximumFractionDigits:2}).format(Math.abs(v));
+  const date=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?'':new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(d)};
+  const dateOnly=v=>{const text=String(v||'');if(/^\d{4}-\d{2}-\d{2}$/.test(text))return text;const d=new Date(v);return Number.isNaN(d.getTime())?'日付なし':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+  const money=(v,c)=>`${v>0?'+':v<0?'−':''}${fmt(v)}${c||'円'}`;
+  const playerNet=(game,p)=>game.inputMode==='cash'?n(p.cashNet):(n(p.stack)-n(game.buyin))*n(game.rate);
+  let state;try{state=JSON.parse(localStorage.getItem(storageKey)||'null')}catch{}
+  const games=Array.isArray(state?.matches)?state.matches.filter(g=>g.status==='completed').sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)):[];
+  let editingId=null,draft=[];
+  const getResults=game=>Array.isArray(game.settledResults)?game.settledResults:game.players.map(p=>({name:p.name,net:playerNet(game,p)}));
+  function render(){
+    if(!games.length){target.innerHTML='<div class="empty">確定済みの試合はまだありません。<br>試合入力ページで「次の試合へ」を押すと、ここに記録されます。</div>';return}
+    const groups=new Map();for(const game of games){const roster=[...new Set(getResults(game).map(p=>String(p.name||'（名前なし）').trim()||'（名前なし）'))].sort(),sessionDate=dateOnly(game.sessionDate||game.createdAt),key=JSON.stringify([sessionDate,roster]),group=groups.get(key)||{date:sessionDate,members:roster,games:[]};group.games.push(game);groups.set(key,group)}
+    target.innerHTML=[...groups.values()].map(group=>{const entries=group.games.map(game=>{
+      const currency=String(game.settledCurrency||game.currency||'円'),isEditing=editingId===game.id,results=isEditing?draft:getResults(game),total=results.reduce((sum,p)=>sum+n(p.net),0),totalClass=total>0?'positive':total<0?'negative':'zero';
+      const rows=results.map((p,i)=>{const value=n(p.net),cls=value>0?'positive':value<0?'negative':'zero';return isEditing?`<tr><td><input class="edit-input" aria-label="プレイヤー名" data-edit="name" data-index="${i}" value="${esc(p.name||'')}"></td><td><input class="edit-input amount ${cls}" aria-label="${esc(p.name||'プレイヤー')}の収支" type="number" inputmode="decimal" step="any" data-edit="net" data-index="${i}" value="${esc(p.net??0)}"></td></tr>`:`<tr><td>${esc(String(p.name||'（名前なし）').trim()||'（名前なし）')}</td><td class="num ${cls}">${esc(money(value,currency))}</td></tr>`}).join('');
+      const actions=isEditing?`<div class="edit-actions"><button class="action" data-action="save" data-id="${esc(game.id)}">保存</button><button class="action cancel" data-action="cancel">キャンセル</button><button class="action delete" data-action="delete" data-id="${esc(game.id)}">削除</button></div>`:`<div class="edit-actions"><button class="action" data-action="edit" data-id="${esc(game.id)}">編集</button><button class="action delete" data-action="delete" data-id="${esc(game.id)}">削除</button></div>`;
+      return `<article class="match" data-match="${esc(game.id)}"><header class="match-head"><div><div class="match-title">${esc(game.name||'試合')}</div><div class="match-meta">${esc(date(game.createdAt))} ・ ${game.inputMode==='cash'?'現金入力':'点数入力'} ・ ${results.length}人</div></div><div class="match-right"><div class="match-total ${totalClass}">合計 ${esc(money(total,currency))}</div>${actions}</div></header><div class="table-wrap"><table class="table"><thead><tr><th>プレイヤー</th><th style="text-align:right">収支${isEditing?`（${esc(currency)}）`:''}</th></tr></thead><tbody>${rows}</tbody></table></div></article>`;
+    }).join('');return `<section class="session-group"><header class="session-head"><strong>${esc(group.date)} の集まり</strong><span class="session-members">メンバー：${esc(group.members.join('・'))}</span><small class="session-count">${group.games.length}試合</small></header>${entries}</section>`}).join('');
+  }
+  target.addEventListener('input',e=>{const field=e.target.dataset.edit,index=Number(e.target.dataset.index);if(editingId===null||!field||!draft[index])return;draft[index][field]=field==='net'?e.target.value:e.target.value});
+  target.addEventListener('click',e=>{
+    const button=e.target.closest('[data-action]');if(!button)return;const action=button.dataset.action;
+    if(action==='edit'){const game=games.find(g=>g.id===button.dataset.id);if(!game)return;editingId=game.id;draft=getResults(game).map(p=>({name:String(p.name??''),net:n(p.net)}));render();return}
+    if(action==='cancel'){editingId=null;draft=[];render();return}
+    if(action==='delete'){
+      const game=games.find(g=>g.id===button.dataset.id);if(!game)return;
+      if(!confirm(`「${game.name||'この試合'}」の記録を削除しますか？削除すると総合収支からも除かれます。`))return;
+      state.matches=state.matches.filter(g=>g.id!==game.id);if(state.activeId===game.id)state.activeId=state.matches[0]?.id||null;
+      const index=games.findIndex(g=>g.id===game.id);if(index>=0)games.splice(index,1);editingId=null;draft=[];
+      try{localStorage.setItem(storageKey,JSON.stringify(state));render()}catch{alert('削除を保存できませんでした。ブラウザの保存領域を確認してください。')}
+      return;
+    }
+    if(action==='save'){
+      const game=games.find(g=>g.id===button.dataset.id),card=button.closest('[data-match]');if(!game||!card)return;
+      card.querySelectorAll('[data-edit]').forEach(input=>{const i=Number(input.dataset.index),field=input.dataset.edit;if(draft[i])draft[i][field]=field==='net'?n(input.value):input.value.trim()});
+      game.settledResults=draft.map(p=>({name:String(p.name||'（名前なし）').trim()||'（名前なし）',net:n(p.net)}));game.settledCurrency=String(game.settledCurrency||game.currency||'円');
+      try{localStorage.setItem(storageKey,JSON.stringify(state));editingId=null;draft=[];render()}catch{alert('保存できませんでした。ブラウザの保存領域を確認してください。')}
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
